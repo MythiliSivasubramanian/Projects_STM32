@@ -40,7 +40,7 @@ int main(void)
 	RCC -> AHB1ENR |= (1U << 3);
 
 	// Set PA0 as Input Mode
-	// GOPIA -> MODER (Clear bit 0 and bit 1 to 00)
+	// GPIO -> MODER (Clear bit 0 and bit 1 to 00)
 	GPIOA -> MODER &= ~(3U << 0);
 
 	// Set PD12 as Output Mode
@@ -49,14 +49,27 @@ int main(void)
 	// Clear bit 24 and 25
 	GPIOD -> MODER &= ~(3U << 24);
 
-	// Set bit 24 as 0 and bit 25 as 1
+	// Set bit 24 as 1 and bit 25 as 0
 	GPIOD -> MODER |= (1U << 24);
 
 	// Connect PA0 to EXTI lines
 	// Enable Clock SYSCFG, connected to APB2 Bus - Set bit 14 of APB2ENR to 1
-
+	// SYSCFG routes the GPIO ports to EXTI lines
 	RCC -> APB2ENR |= (1U << 14);
 
-	// Connect PA0 to EXTI0
+	// Connect PA0 to EXTI0 by setting bit 0: 3 in SYSCFG_EXTICR1 as 0000
+
+	SYSCFG -> EXTICR1 &= ~(15U << 0);
+
+	// Configure the trigger register. Set bit 0 of EXTI -> RTSR as 1
+	EXTI -> RTSR |= (1U << 0);
+
+	// Unmask the interrupt using EXTI -> IMR
+	// Enable EXTI0 interrupt request by setting bit 0 as 1
+	EXTI -> IMR |= (1U << 0);
+
+
+
+
 }
 
