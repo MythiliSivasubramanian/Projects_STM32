@@ -23,50 +23,90 @@
   #warning "FPU is not initialized, but the project is compiling for an FPU. Please initialize the FPU before use."
 #endif
 
+void EXTI0_IRQHandler(void)
+{
+
+		//6.1 Clear the EXTI0 pending flag after an interrupt event occurs. Clear PR at starting of function()
+		//Write 1 to bit 0 of EXTI -> PR to clear the pending flag. EXTI_PR uses Write One to Clear (W1C).
+		EXTI->PR = (1U << 0);
+
+		// Check the current state of PA0 using GPIOA -> IDR bit 0.
+		// If PA0 is HIGH (button pressed), turn ON the LED.
+		if (GPIOA->IDR & (1U << 0))
+		    {
+		        GPIOD->ODR |= (1U << 12);
+		    }
+
+
+		// If PA0 is LOW (button released), turn OFF the LED.
+		else
+		    {
+		        GPIOD->ODR &= ~(1U << 12);
+		    }
+
+
+}
+
 int main(void)
 {
 
-	/*
-	 * Input : User Button B1 (PA0)
-	 * Output : On-board Green LED4 (PD12)
-	 */
+		/*
+		 * Input : User Button B1 (PA0)
+		 * Output : On-board LED LD4 (PD12)
+		 */
 
-	// 1. Enable Input (GPIOA Clock )
-	// RCC -> AHB1ENR bit 0 is Port A. Set bit 0 to 1.
-	RCC -> AHB1ENR |= (1U << 0);
+		// 1. Enable Peripheral clock of Input Port A in RCC -> AHB1ENR bit 0 to 1
+		RCC -> AHB1ENR |= (1U << 0);
 
-	// 2. Enable Output (GPIOD Clock)
-	// RCC -> AHB1ENR bit 3 is port D. Set bit 3 to 1.
-	RCC -> AHB1ENR |= (1U << 3);
+		// 2. Configure PA0 as Input mode in GPIOA -> MODER bit 1:0 as 00(input mode)
+		GPIOA -> MODER &= ~(3U << 0);
 
-	// Set PA0 as Input Mode
-	// GPIO -> MODER (Clear bit 0 and bit 1 to 00)
-	GPIOA -> MODER &= ~(3U << 0);
+		// 3. Enable Peripheral clock of output Port D in RCC -> AHB1ENR bit 3 to 1
+		RCC -> AHB1ENR |= (1U << 3);
 
-	// Set PD12 as Output Mode
-	// GPIOD -> MODER Set bit 24 and bit 25 as 01 (Output mode)
+		// 4. Configure PD12 as Output mode in GPIOD -> MODER bit 25:24 as 01(General purpose output mode)
 
-	// Clear bit 24 and 25
-	GPIOD -> MODER &= ~(3U << 24);
+		// 4.1 Clear bits 25:24 in GPIOD -> MODER
+		GPIOD -> MODER &= ~(3U << 24);
 
-	// Set bit 24 as 1 and bit 25 as 0
-	GPIOD -> MODER |= (1U << 24);
+		// 4.2 Set bits 24 in GPIOD -> MODER to 01(General purpose output mode)
+		GPIOD -> MODER |= (1U << 24);
 
-	// Connect PA0 to EXTI lines
-	// Enable Clock SYSCFG, connected to APB2 Bus - Set bit 14 of APB2ENR to 1
-	// SYSCFG routes the GPIO ports to EXTI lines
-	RCC -> APB2ENR |= (1U << 14);
+		// Button B1(PA0) press should enable an external interrupt and On-board LED LD4 (PD12)should turn on when pressed and turn off when released.
 
-	// Connect PA0 to EXTI0 by setting bit 0: 3 in SYSCFG_EXTICR1 as 0000
+		// 5. Connect PA0 to EXTI0 (EXTI line 0)
 
-	SYSCFG -> EXTICR1 &= ~(15U << 0);
+		// 5.1 Enable Peripheral clock of SYSCFG, to use its register EXTI
+		// SYSCFG is required to select which GPIO port is connected to an EXTI line.
 
-	// Configure the trigger register. Set bit 0 of EXTI -> RTSR as 1
-	EXTI -> RTSR |= (1U << 0);
+		// 5.1.1 Set bit 14 of RCC -> APB2ENR to 1 (SYSCFG clock enable)
+		RCC -> APB2ENR |=  (1U << 14);
 
-	// Unmask the interrupt using EXTI -> IMR
-	// Enable EXTI0 interrupt request by setting bit 0 as 1
-	EXTI -> IMR |= (1U << 0);
+		// 5.2 Select GPIOA as the source for EXTI line 0 in SYSCFG -> EXTICR[0].
+		// EXTICR[0] corresponds to EXTICR1 in the Reference Manual.
+		// Bits 3:0 of EXTICR1 select the GPIO port for EXTI line 0.
+		SYSCFG -> EXTICR[0] &= ~(15U << 0);
+
+
+		// 5.3 Enable Rising trigger of PA0 in EXTI0 -> RTSR. Set bit 0 0f EXTI0 -> RTSR to 1
+		// EXTI -> RTSR is the Rising Trigger Selection Register. Set bit 0 to 1 to detect a LOW-to-HIGH transition on PA0.
+		EXTI -> RTSR |= (1U << 0);
+
+		// 5.3.1 Enable falling-edge trigger for EXTI0 -> FTSR. Set bit 0 of EXTI0 -> FTSR to 1 to detect a HIGH-to-LOW transition on PA0.
+		EXTI->FTSR |= (1U << 0);
+
+		// 5.4 Unmask the interrupt in EXTI line 0 in EXTI -> IMR. Set bit 0 of EXTI0 -> IMR to 1
+		// Set bit 0 to 1 to allow the EXTI line 0 interrupt request to proceed to NVIC.
+		EXTI -> IMR |= (1U << 0);
+
+		//6. Enable EXTI0 interrupt in NVIC. EXTI0_IRQn identifies the EXTI0 interrupt to the NVIC.
+		NVIC_EnableIRQ(EXTI0_IRQn);
+
+		// 7. Main application loop. CPU remains here while waiting for interrupts.
+		while(1)
+		{
+
+		}
 
 
 
